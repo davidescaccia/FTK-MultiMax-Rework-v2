@@ -1,7 +1,9 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Reflection;
 using FTK_MultiMax_Rework_v2.PatchHelpers;
 using static FTK_MultiMax_Rework_v2.PatchHelpers.PatchPositions;
+using static FTK_MultiMax_Rework_v2.Main;
 using Object = UnityEngine.Object;
 
 namespace FTK_MultiMax_Rework_v2.Patches
@@ -12,18 +14,24 @@ namespace FTK_MultiMax_Rework_v2.Patches
         [PatchMethod("UpdateDisplay")]
         [PatchPosition(Prefix)]
         public static bool UpdateDisplayPatch(uiPortraitHolder __instance, ref bool __result) {
-            if (__instance.m_PortraitActionPoints != null) {
+            try
+            {
+                if (__instance.m_PortraitActionPoints == null || __instance.m_PortraitActionPoints.Count == 0)
+                {
+                    __result = true;
+                    return false;
+                }
+
                 FieldInfo followCarrierField = typeof(uiPortraitHolder).GetField("m_FollowCarrier", BindingFlags.NonPublic | BindingFlags.Instance);
                 FieldInfo carrierPassengersField = typeof(uiPortraitHolder).GetField("m_CarrierPassengers", BindingFlags.NonPublic | BindingFlags.Instance);
 
                 MiniHexInfo followCarrier = (MiniHexInfo)followCarrierField?.GetValue(__instance);
                 List<CharacterOverworld> carrierPassengers = (List<CharacterOverworld>)carrierPassengersField?.GetValue(__instance);
                 
-                // Seems impossible...
-                // followCarrierField is always something...
-                if (followCarrierField == null && __instance.m_HexLand.m_PlayersInHex.Count == 0) {
+                if (followCarrierField == null && (__instance.m_HexLand == null || __instance.m_HexLand.m_PlayersInHex.Count == 0)) {
                     __instance.gameObject.SetActive(value: false);
                     Object.Destroy(__instance.gameObject);
+                    __result = false;
                     return false;
                 }
                 __instance.gameObject.SetActive(true);
@@ -34,7 +42,7 @@ namespace FTK_MultiMax_Rework_v2.Patches
                     portraitActionPoint.ResetShouldShow();
                 }
 
-                if (followCarrier != null) {
+                if (followCarrier != null && carrierPassengers != null) {
                     int num = 0;
                     foreach (CharacterOverworld carrierPassenger in carrierPassengers) {
                         if (num < __instance.m_PortraitActionPoints.Count) {
@@ -42,7 +50,7 @@ namespace FTK_MultiMax_Rework_v2.Patches
                         }
                         num++;
                     }
-                } else {
+                } else if (__instance.m_HexLand != null) {
                     int num2 = 0;
                     foreach (CharacterOverworld item in __instance.m_HexLand.m_PlayersInHex) {
                         if (num2 < __instance.m_PortraitActionPoints.Count) {
@@ -55,9 +63,15 @@ namespace FTK_MultiMax_Rework_v2.Patches
                 foreach (uiPortraitActionPoint portraitActionPoint2 in __instance.m_PortraitActionPoints) {
                     portraitActionPoint2.UpdateShow();
                 }
+
+                __result = true;
+                return false;
             }
-            __result = true;
-            return false;
+            catch (Exception e)
+            {
+                Log($"[MultiMax] ERROR in UpdateDisplayPatch: {e.Message}");
+                return true; // fall back to vanilla
+            }
         }
     }
 }

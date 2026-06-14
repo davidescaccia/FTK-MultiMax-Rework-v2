@@ -36,7 +36,10 @@ namespace FTK_MultiMax_Rework_v2 {
             Type playerCreationUI = typeof(uiQuickPlayerCreate);
             FieldInfo playerCreateArray =
                 playerCreationUI.GetField("guiQuickPlayerCreates", BindingFlags.Static | BindingFlags.NonPublic);
-            playerCreateArray?.SetValue(null, new uiQuickPlayerCreate[GameFlowMC.gMaxPlayers]);
+            if (playerCreateArray != null)
+                playerCreateArray.SetValue(null, new uiQuickPlayerCreate[GameFlowMC.gMaxPlayers]);
+            else
+                Log("WARNING: Could not find 'guiQuickPlayerCreates' field on uiQuickPlayerCreate — UI array not resized");
             
             uiQuickPlayerCreate.Default_Classes = new int[GameFlowMC.gMaxPlayers];
 
@@ -57,7 +60,14 @@ namespace FTK_MultiMax_Rework_v2 {
 
             foreach (Type type in assembly.GetTypesWithAttribute<PatchType>())
             {
-                PatchClass(type);
+                try
+                {
+                    PatchClass(type);
+                }
+                catch (Exception e)
+                {
+                    Log($"ERROR: Failed to patch class '{type.FullName}': {e.Message}");
+                }
             }
         }
         [HarmonyPatch(typeof(EncounterSessionMC))]

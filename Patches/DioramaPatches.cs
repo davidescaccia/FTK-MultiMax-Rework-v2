@@ -40,33 +40,45 @@ namespace FTK_MultiMax_Rework_v2.Patches
         [PatchPosition(Postfix)]
         public static void SortTargets(ref List<Transform> _targetList)
         {
-            // Lazy solution alert
-            // Run it enough times to guarantee proper sorting
-            for (int j = 0; j < GameFlowMC.gMaxPlayers; j++)
+            if (_targetList == null || _targetList.Count < 2)
+                return;
+
+            try
             {
-                // WARN: hmmm... if they aren't grouped up, this could cause issues... NAAHHHHH, not a big deal
-                for (int i = 0; i < _targetList.Count - 1; i++)
+                for (int j = 0; j < GameFlowMC.gMaxPlayers; j++)
                 {
-                    Transform target = _targetList[i];
-                    if (!target.name.Contains("Player "))
-                        continue;
-
-                    Transform next = _targetList[i + 1];
-
-                    if (!next.name.Contains("Player "))
-                        continue;
-
-                    // Unsafe...
-                    var targetIndex = int.Parse(Regex.Match(target.name, "\\d+").Value);
-                    var nextIndex = int.Parse(Regex.Match(next.name, "\\d+").Value);
-
-                    // Crescent: 1-2-3-4-5-...
-                    if (targetIndex > nextIndex)
+                    for (int i = 0; i < _targetList.Count - 1; i++)
                     {
-                        _targetList[i] = next;
-                        _targetList[i + 1] = target;
+                        Transform target = _targetList[i];
+                        if (target == null || !target.name.Contains("Player "))
+                            continue;
+
+                        Transform next = _targetList[i + 1];
+                        if (next == null || !next.name.Contains("Player "))
+                            continue;
+
+                        var targetMatch = Regex.Match(target.name, "\\d+");
+                        var nextMatch = Regex.Match(next.name, "\\d+");
+
+                        if (!targetMatch.Success || !nextMatch.Success)
+                            continue;
+
+                        if (!int.TryParse(targetMatch.Value, out int targetIndex) ||
+                            !int.TryParse(nextMatch.Value, out int nextIndex))
+                            continue;
+
+                        // Crescent: 1-2-3-4-5-...
+                        if (targetIndex > nextIndex)
+                        {
+                            _targetList[i] = next;
+                            _targetList[i + 1] = target;
+                        }
                     }
                 }
+            }
+            catch (Exception e)
+            {
+                Log($"[MultiMax] SortTargets error: {e.Message}");
             }
         }
     }
