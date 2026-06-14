@@ -24,7 +24,8 @@ namespace FTK_MultiMax_Rework_v2.Patches
             float num5 = distance / gMaxPlayers;
             float num6 = Mathf.Min(1f, num5 / num4);
             
-            rectTransform.anchoredPosition = new Vector2(Mathf.Lerp(-delta, delta, turnIndex / (float)(gMaxPlayers - 1)), rectTransform.anchoredPosition.y);
+            float t = (gMaxPlayers > 1) ? turnIndex / (float)(gMaxPlayers - 1) : 0f;
+            rectTransform.anchoredPosition = new Vector2(Mathf.Lerp(-delta, delta, t), rectTransform.anchoredPosition.y);
             rectTransform.localScale = new Vector3(num6, num6, num6);
         }
     }

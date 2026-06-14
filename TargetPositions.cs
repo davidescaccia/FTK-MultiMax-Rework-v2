@@ -38,7 +38,7 @@ public static class TargetPositions
                 targetTransform.SetSiblingIndex(startIndex + 1);
             }
 
-            float alpha = (float) i / (maxPlayers - 1); // 0-1 scale from left to right, from player 1 to last player
+            float alpha = (maxPlayers > 1) ? (float) i / (maxPlayers - 1) : 0f;
             targetTransform.localPosition = leftMostPosition + delta * alpha + recenterOffset;
         }
     }
