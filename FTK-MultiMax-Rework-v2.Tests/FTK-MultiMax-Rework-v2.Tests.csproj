@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>FTK_MultiMax_Rework_v2.Tests</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.6.0" />
+    <PackageReference Include="xunit" Version="2.4.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.4.5">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="coverlet.collector" Version="6.0.0">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <!-- Include Logic source files directly since the main project depends on game DLLs -->
+  <ItemGroup>
+    <Compile Include="..\Logic\EnemyExpansionLogic.cs" Link="Logic\EnemyExpansionLogic.cs" />
+    <Compile Include="..\Logic\ShopScalingLogic.cs" Link="Logic\ShopScalingLogic.cs" />
+    <Compile Include="..\Logic\SpacingCalculator.cs" Link="Logic\SpacingCalculator.cs" />
+    <Compile Include="..\Logic\UILayoutCalculator.cs" Link="Logic\UILayoutCalculator.cs" />
+  </ItemGroup>
+
+</Project>

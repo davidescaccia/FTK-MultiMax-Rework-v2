@@ -6,6 +6,7 @@ using FTK_MultiMax_Rework_v2.PatchHelpers;
 using static FTK_MultiMax_Rework_v2.PatchHelpers.PatchPositions;
 using static FTK_MultiMax_Rework_v2.Main;
 using UnityEngine;
+using FTK_MultiMax_Rework_v2.Logic;
 
 namespace FTK_MultiMax_Rework_v2.Patches
 {
@@ -24,21 +25,16 @@ namespace FTK_MultiMax_Rework_v2.Patches
 
                 var itemKeys = new List<FTK_itembase.ID>(__instance.m_ShopItemStock.Keys);
 
-                int delta = playerCount - 3;
-
                 foreach (var id in itemKeys)
                 {
                     int baseValue = __instance.m_ShopItemStock[id];
-                    int newStock = baseValue + delta;
-                    if (newStock < 0) newStock = 0;       
+                    int newStock = ShopScalingLogic.CalculateScaledStock(baseValue, playerCount);
 
                     __instance.m_ShopItemStock[id] = newStock;
 
                     int currentValue = __instance.m_ShopItemStockCurrent.GetItemCount(id);
                     if (currentValue == 1) continue;
-                    int newCurrent = currentValue + delta;
-                    if (newCurrent < 0) newCurrent = 0;
-                    if (newCurrent > newStock) newCurrent = newStock;
+                    int newCurrent = ShopScalingLogic.CalculateScaledCurrentStock(currentValue, newStock, playerCount);
                     int toAdd = newCurrent - currentValue;
                     if (toAdd != 0) __instance.m_ShopItemStockCurrent.Add(id, toAdd);
                 }

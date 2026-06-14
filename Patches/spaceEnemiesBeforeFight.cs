@@ -12,6 +12,7 @@ using UnityEngine.Animations;
 using GridEditor;
 using Google2u;
 using Newtonsoft.Json;
+using FTK_MultiMax_Rework_v2.Logic;
 
 namespace FTK_MultiMax_Rework_v2.Patches
 {
@@ -50,7 +51,7 @@ namespace FTK_MultiMax_Rework_v2.Patches
                 float width = 6.5f;
                 for (int i = 0; i < n; i++)
                 {
-                    float x = (n == 1) ? 0f : (-width * 0.5f + (width / (n - 1)) * i);
+                    float x = SpacingCalculator.CalculateEvenPosition(i, n, width);
                     var t = diorama.m_EnemyTargets[i];
                     t.localPosition = new Vector3(x, t.localPosition.y, t.localPosition.z);
                 }
@@ -90,7 +91,7 @@ namespace FTK_MultiMax_Rework_v2.Patches
                 float width = 6.5f;
                 for (int i = 0; i < n; i++)
                 {
-                    float x = (n == 1) ? 0f : (-width * 0.5f + (width / (n - 1)) * i);
+                    float x = SpacingCalculator.CalculateEvenPosition(i, n, width);
                     var t = __instance.m_EnemyTargets[i];
                     t.localPosition = new Vector3(x, t.localPosition.y, t.localPosition.z);
                     enemies[i].m_DioramaTargetIndex = i;
