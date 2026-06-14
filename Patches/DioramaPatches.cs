@@ -1,8 +1,7 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
+﻿using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using FTK_MultiMax_Rework_v2.PatchHelpers;
+using FTK_MultiMax_Rework_v2.Utilities;
 using UnityEngine;
 using static FTK_MultiMax_Rework_v2.Main;
 using static FTK_MultiMax_Rework_v2.PatchHelpers.PatchPositions;
@@ -20,19 +19,7 @@ namespace FTK_MultiMax_Rework_v2.Patches
             DummyAttackSlide[] attackSlides = Object.FindObjectsOfType<DummyAttackSlide>();
             foreach (DummyAttackSlide dummyAttackSlide in attackSlides)
             {
-
-                // 1000 Seems like a lot... The default value is 3 for god's sake
-                // [Polars Bear] TODO: Fix
-                if (dummyAttackSlide.m_Distances.Length < 1000)
-                {
-                    float[] newDistances = new float[1000];
-
-                    Array.Copy(dummyAttackSlide.m_Distances, newDistances, dummyAttackSlide.m_Distances.Length);
-
-                    dummyAttackSlide.m_Distances = newDistances;
-
-                    Log(dummyAttackSlide.m_Distances);
-                }
+                AttackSlideUtils.EnsureDistancesCapacity(dummyAttackSlide, GameFlowMC.gMaxPlayers);
             }
         }
 
