@@ -577,7 +577,7 @@ namespace FTK_MultiMax_Rework_v2.Patches
                 int enemyCount = enemyList.Count;
                 for (int i = 0; i < enemyCount; i++)
                 {
-                    float x = -totalWidth / 2f + (totalWidth / (enemyCount - 1)) * i;
+                    float x = (enemyCount > 1) ? -totalWidth / 2f + (totalWidth / (enemyCount - 1)) * i : 0f;
                     var target = diorama.m_EnemyTargets[i];
                     target.localPosition = new Vector3(x, target.localPosition.y, target.localPosition.z);
                 }
@@ -1225,25 +1225,5 @@ namespace FTK_MultiMax_Rework_v2.Patches
             }
         }
     }
-    [PatchType(typeof(EnemyDummy))]
-    public static class EnemyDummyInitCombatPatch
-    {
-        [PatchMethod("InitEnemyDummyForCombat")]
-        [PatchPosition(Postfix)]
-        public static void enemyDummyDebug(EnemyDummy __instance)
-        {
-            try
-            {
-                Debug.Log($"[MultiMax] InitEnemyDummyForCombat COMPLETE: {__instance.name}");
-                Debug.Log($"[MultiMax]   - AttackSchedule: {(__instance.m_AttackSchedule != null ? "OK" : "NULL")}");
-                Debug.Log($"[MultiMax]   - Schedule count: {__instance.m_AttackSchedule?.m_Schedule?.Count ?? -1}");
-                Debug.Log($"[MultiMax]   - AttackScheduleIndex: {__instance.m_AttackScheduleIndex}");
-                Debug.Log($"[MultiMax]   - FID: {__instance.FID.m_TurnIndex}");
-            }
-            catch (Exception e)
-            {
-                Debug.LogError($"[MultiMax] InitCombatDebug error: {e}");
-            }
-        }
-    }
+
 }

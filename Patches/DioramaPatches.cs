@@ -56,9 +56,13 @@ namespace FTK_MultiMax_Rework_v2.Patches
                     if (!next.name.Contains("Player "))
                         continue;
 
-                    // Unsafe...
-                    var targetIndex = int.Parse(Regex.Match(target.name, "\\d+").Value);
-                    var nextIndex = int.Parse(Regex.Match(next.name, "\\d+").Value);
+                    var targetMatch = Regex.Match(target.name, "\\d+");
+                    var nextMatch = Regex.Match(next.name, "\\d+");
+                    if (!targetMatch.Success || !nextMatch.Success)
+                        continue;
+
+                    var targetIndex = int.Parse(targetMatch.Value);
+                    var nextIndex = int.Parse(nextMatch.Value);
 
                     // Crescent: 1-2-3-4-5-...
                     if (targetIndex > nextIndex)
