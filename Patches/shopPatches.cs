@@ -59,15 +59,30 @@ namespace FTK_MultiMax_Rework_v2.Patches
         [HarmonyPostfix]
         public static void XPModifierPatch(ref FTKPlayerID _recvPlayer, ref int _xp, ref int _gold)
         {
-            CharacterOverworld cow = FTKHub.Instance.GetCharacterOverworldByFID(_recvPlayer);
-            float xpMod = cow.m_CharacterStats.XpModifier;
-            float goldMod = cow.m_CharacterStats.GoldModifier;
-
-            int playerCount = GameFlowMC.gMaxPlayers;
-            if (playerCount > 3)
+            try
             {
-                _xp = Mathf.RoundToInt((_xp * xpMod) * 1.5f);
-                _gold = Mathf.RoundToInt((_gold * goldMod) * 1.5f);
+                if (FTKHub.Instance == null) return;
+
+                CharacterOverworld cow = FTKHub.Instance.GetCharacterOverworldByFID(_recvPlayer);
+                if (cow == null || cow.m_CharacterStats == null)
+                {
+                    Log($"[MultiMax] XPModifierPatch: Could not find character for player {_recvPlayer} — skipping modifier");
+                    return;
+                }
+
+                float xpMod = cow.m_CharacterStats.XpModifier;
+                float goldMod = cow.m_CharacterStats.GoldModifier;
+
+                int playerCount = GameFlowMC.gMaxPlayers;
+                if (playerCount > 3)
+                {
+                    _xp = Mathf.RoundToInt((_xp * xpMod) * 1.5f);
+                    _gold = Mathf.RoundToInt((_gold * goldMod) * 1.5f);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[MultiMaxReworkV2]: Error in XPModifierPatch: {ex}");
             }
         }
     }

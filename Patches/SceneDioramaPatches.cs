@@ -1,4 +1,5 @@
 ﻿#nullable enable
+using System;
 using FTK_MultiMax_Rework_v2.PatchHelpers;
 using UnityEngine;
 using static FTK_MultiMax_Rework_v2.Main;
@@ -13,19 +14,40 @@ public class SceneDioramaPatches
     [PatchPosition(Postfix)]
     public static void FixDummyPositions(SceneDiorama __instance)
     {
-        foreach (var diorama in __instance.GetComponentsInChildren<Diorama>())
+        if (__instance == null) return;
+
+        try
         {
-            if (diorama)
-                FixDiorama(diorama);
+            foreach (var diorama in __instance.GetComponentsInChildren<Diorama>())
+            {
+                if (diorama)
+                    FixDiorama(diorama);
+            }
+        }
+        catch (Exception e)
+        {
+            Log($"[MultiMax] ERROR in FixDummyPositions: {e.Message}");
         }
     }
 
     private static void FixDiorama(Diorama diorama)
     {
         Log($"Fixing dummy positions for {diorama.name}");
+        if (diorama.m_LayoutTable == null)
+        {
+            Log($"WARNING: m_LayoutTable is null on diorama '{diorama.name}'");
+            return;
+        }
+
         foreach (var layout in diorama.m_LayoutTable.Values)
         {
-            Transform root = layout.m_TargetRoot;
+            if (layout == null) continue;
+            Transform? root = layout.m_TargetRoot;
+            if (root == null)
+            {
+                Log($"WARNING: m_TargetRoot is null in layout for diorama '{diorama.name}'");
+                continue;
+            }
             TargetPositions.Fix(root);
         }
     } 
