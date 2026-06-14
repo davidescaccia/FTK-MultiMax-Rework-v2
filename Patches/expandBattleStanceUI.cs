@@ -1,5 +1,5 @@
-using System.Collections.Generic;
 using FTK_MultiMax_Rework_v2.PatchHelpers;
+using FTK_MultiMax_Rework_v2.Utilities;
 using UnityEngine;
 using static FTK_MultiMax_Rework_v2.PatchHelpers.PatchPositions;
 
@@ -48,12 +48,8 @@ namespace FTK_MultiMax_Rework_v2.Patches
                 var currentEnemy = enc.GetCurrentEnemy();
                 if (currentEnemy == null || !enc.m_EnemyDummies.ContainsKey(enc.m_CurrentEnemy))
                 {
-                    var firstAlive = enc.m_EnemyDummies.Values.FirstOrDefault(e => e != null && e.m_IsAlive && e.m_CurrentHealth > 0);
-                    if (firstAlive != null)
-                    {
-                        enc.m_CurrentEnemy = firstAlive.FID;
-                        Debug.Log($"[MultiMax] Fixed current enemy before UI init → {firstAlive.name}");
-                    }
+                    if (EnemyQueryUtils.AssignFirstAliveAsCurrent(enc))
+                        Debug.Log($"[MultiMax] Fixed current enemy before UI init");
                 }
             }
             catch (Exception e)
