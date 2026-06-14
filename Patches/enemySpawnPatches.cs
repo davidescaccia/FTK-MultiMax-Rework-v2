@@ -12,6 +12,7 @@ using UnityEngine.Animations;
 using GridEditor;
 using Google2u;
 using Newtonsoft.Json;
+using FTK_MultiMax_Rework_v2.Logic;
 
 namespace FTK_MultiMax_Rework_v2.Patches
 {
@@ -36,44 +37,7 @@ namespace FTK_MultiMax_Rework_v2.Patches
                     return;
                 }
 
-                // --- Forbidden / boss identifiers ---
-                string[] forbidden = {
-                "mimic", "boss", "scourge", "kraken", "mindlord", "snowqueen", "lavaqueen",
-                "lich", "mecha", "demon", "dragon", "seaSerpent", "frostKnight"
-            };
-
-                // Detect indices of bosses or forbidden types
-                var forbiddenIndices = new HashSet<int>();
-                for (int i = 0; i < _enemyTypes.Length; i++)
-                {
-                    string e = _enemyTypes[i];
-                    if (forbidden.Any(f => e.IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0))
-                        forbiddenIndices.Add(i);
-                }
-
-                // --- Determine which enemies are safe to clone ---
-                var cloneable = _enemyTypes
-                    .Select((name, idx) => new { name, idx })
-                    .Where(x => !forbiddenIndices.Contains(x.idx))
-                    .Select(x => x.name)
-                    .ToList();
-
-                if (cloneable.Count == 0)
-                {
-                    Log($"[MultiMax] All enemies are special ({string.Join(", ", _enemyTypes)}) → skipping expansion");
-                    return;
-                }
-
-                // --- Build final expanded list ---
-                var expandedTypes = new List<string>(_enemyTypes);
-                while (expandedTypes.Count < playerCount)
-                {
-                    // Prefer cloning guards (non-forbidden enemies)
-                    string next = cloneable[expandedTypes.Count % cloneable.Count];
-                    expandedTypes.Add(next);
-                }
-
-                _enemyTypes = expandedTypes.ToArray();
+                _enemyTypes = EnemyExpansionLogic.ExpandEnemyTypes(_enemyTypes, playerCount);
 
                 Log($"[MultiMax] FORCED expansion in InitEnemyDummiesForCombat: {string.Join(", ", _enemyTypes)}");
             }
@@ -117,13 +81,7 @@ namespace FTK_MultiMax_Rework_v2.Patches
                     if (types == null || types.Length == 0)
                         continue;
 
-                    var list = new List<string>();
-                    for (int i = 0; i < playerCount; i++)
-                    {
-                        list.Add(types[i % types.Length]);
-                    }
-
-                    enc.EnemyTypes = list.ToArray();
+                    enc.EnemyTypes = EnemyExpansionLogic.ExpandEnemyTypesRoundRobin(types, playerCount);
                     totalChanged++;
                     Log($"[MultiMax] Encounter expanded: {string.Join(", ", enc.EnemyTypes)}");
                 }
