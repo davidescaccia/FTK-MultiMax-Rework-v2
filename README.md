@@ -25,7 +25,6 @@ Feedback is greatly appreciated.
 ---
 
 ## Planned for v2.2
-- Scaling of **loot, gold, and EXP** to match total enemies.  
 - Adaptive **shop pricing** based on feedback.  
 
 ---
