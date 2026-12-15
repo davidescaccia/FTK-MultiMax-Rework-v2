@@ -15,8 +15,8 @@ Feedback is greatly appreciated.
 #### 1. Enemy Spawn System
 - Fully reworked enemy spawning and expansion logic.  
 - Enemies are now **matched dynamically to the current player count** instead of being locked to 3v3 or 4v2 (bug in previous versions)
-- The system currently **clones existing enemies** to fill additional slots for 4–5 player parties.  
-- A future update will make enemies **spawn randomly based on biome type** for more encounter variety.
+- Procedural enemy selection based on **biome/environment**: extra slots are filled by the game's own spawn pools (region and level based) instead of cloning existing enemies.  
+- Bosses and unique enemies are never duplicated.
 
 #### 2. Shop Quantity Balancing
 - Shop items that originally had **quantity = 3** (e.g., *Godsbeard*, *Panax*) now automatically **scale to the player count**.  
@@ -25,7 +25,6 @@ Feedback is greatly appreciated.
 ---
 
 ## Planned for v2.2
-- Procedural enemy selection based on **biome/environment**.  
 - Scaling of **loot, gold, and EXP** to match total enemies.  
 - Adaptive **shop pricing** based on feedback.  
 
