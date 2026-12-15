@@ -1,4 +1,3 @@
-using HarmonyLib;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -6,12 +5,9 @@ using System.Linq;
 using System.Reflection;
 using UnityEngine;
 using FTK_MultiMax_Rework_v2.PatchHelpers;
+using FTK_MultiMax_Rework_v2.Utilities;
 using static FTK_MultiMax_Rework_v2.PatchHelpers.PatchPositions;
 using static FTK_MultiMax_Rework_v2.Main;
-using UnityEngine.Animations;
-using GridEditor;
-using Google2u;
-using Newtonsoft.Json;
 
 [PatchType(typeof(EncounterSession))]
 public static class SyncClonedEnemiesToEnemyStatuses
@@ -110,15 +106,8 @@ public static class SyncClonedEnemiesToEnemyStatuses
                 foreach (var dummy in __instance.m_EnemyDummies.Values)
                 {
                     if (dummy == null) continue;
-                    var slide = dummy.GetComponent<DummyAttackSlide>() ?? dummy.gameObject.AddComponent<DummyAttackSlide>();
-                    int playerCount = dioInstance.m_PlayerTargets?.Count ?? 3;
-
-                    slide.m_Distances = new float[playerCount];
-                    for (int i = 0; i < playerCount; i++)
-                    {
-                        var pT = dioInstance.m_PlayerTargets[i];
-                        slide.m_Distances[i] = Vector3.Distance(dummy.transform.position, pT.position) * dioInstance.m_AttackDistanceScale;
-                    }
+                    var slide = AttackSlideUtils.EnsureComponent(dummy);
+                    AttackSlideUtils.RebuildDistances(slide, dummy.transform, dioInstance);
                 }
                 Log($"[MultiMax] Rebuilt attack slide distances for splash accuracy ({__instance.m_EnemyDummies.Count} enemies)");
             }
@@ -140,12 +129,8 @@ public static class SyncClonedEnemiesToEnemyStatuses
         /// Alive enemies, sorted strictly by DioramaTargetIndex (left→right).
         public static List<EnemyDummy> GetOrderedAliveEnemies()
         {
-            var enc = EncounterSession.Instance;
-            if (enc?.m_EnemyDummies == null) return s_Empty;
-            return enc.m_EnemyDummies.Values
-                .Where(e => e != null && e.m_IsAlive && e.m_CurrentHealth > 0)
-                .OrderBy(e => e.m_DioramaTargetIndex)
-                .ToList();
+            var result = EnemyQueryUtils.GetAliveEnemiesOrdered(EncounterSession.Instance);
+            return result.Count > 0 ? result : s_Empty;
         }
 
         /// Index of the enemy in ordered-alive list. Returns -1 if not found.

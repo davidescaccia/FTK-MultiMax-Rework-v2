@@ -6,15 +6,29 @@ using System.Linq;
 using System.Reflection;
 using UnityEngine;
 using FTK_MultiMax_Rework_v2.PatchHelpers;
+using FTK_MultiMax_Rework_v2.Utilities;
 using static FTK_MultiMax_Rework_v2.PatchHelpers.PatchPositions;
 using static FTK_MultiMax_Rework_v2.Main;
-using UnityEngine.Animations;
 using GridEditor;
-using Google2u;
 using Newtonsoft.Json;
 
 namespace FTK_MultiMax_Rework_v2.Patches
 {
+    // Vanilla caps every enemy generator (overworld, dungeon crews, random encounters, haunts)
+    // at TotalPlayers != 3 ? 2 : 3, which gave 4-5 player parties only 2 enemies.
+    [PatchType(typeof(GameFlow))]
+    public static class RaiseEnemyCap
+    {
+        [PatchMethod("GetMaxEnemyCountForCombat")]
+        [PatchPosition(Postfix)]
+        public static void UsePartySize(ref int __result)
+        {
+            int players = FTKHub.Instance?.TotalPlayers ?? 0;
+            if (players > __result)
+                __result = Math.Min(players, GameFlowMC.gMaxEnemies);
+        }
+    }
+
     [PatchType(typeof(EncounterSession))]
     public static class ForceExpandEnemyTypes
     {
@@ -36,44 +50,8 @@ namespace FTK_MultiMax_Rework_v2.Patches
                     return;
                 }
 
-                // --- Forbidden / boss identifiers ---
-                string[] forbidden = {
-                "mimic", "boss", "scourge", "kraken", "mindlord", "snowqueen", "lavaqueen",
-                "lich", "mecha", "demon", "dragon", "seaSerpent", "frostKnight"
-            };
-
-                // Detect indices of bosses or forbidden types
-                var forbiddenIndices = new HashSet<int>();
-                for (int i = 0; i < _enemyTypes.Length; i++)
-                {
-                    string e = _enemyTypes[i];
-                    if (forbidden.Any(f => e.IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0))
-                        forbiddenIndices.Add(i);
-                }
-
-                // --- Determine which enemies are safe to clone ---
-                var cloneable = _enemyTypes
-                    .Select((name, idx) => new { name, idx })
-                    .Where(x => !forbiddenIndices.Contains(x.idx))
-                    .Select(x => x.name)
-                    .ToList();
-
-                if (cloneable.Count == 0)
-                {
-                    Log($"[MultiMax] All enemies are special ({string.Join(", ", _enemyTypes)}) → skipping expansion");
-                    return;
-                }
-
-                // --- Build final expanded list ---
-                var expandedTypes = new List<string>(_enemyTypes);
-                while (expandedTypes.Count < playerCount)
-                {
-                    // Prefer cloning guards (non-forbidden enemies)
-                    string next = cloneable[expandedTypes.Count % cloneable.Count];
-                    expandedTypes.Add(next);
-                }
-
-                _enemyTypes = expandedTypes.ToArray();
+                _enemyTypes = EncounterExpansionUtils.ExpandEnemyTypes(_enemyTypes, playerCount,
+                    EncounterExpansionUtils.StableHash(string.Join(",", _enemyTypes)));
 
                 Log($"[MultiMax] FORCED expansion in InitEnemyDummiesForCombat: {string.Join(", ", _enemyTypes)}");
             }
@@ -105,6 +83,7 @@ namespace FTK_MultiMax_Rework_v2.Patches
                     return;
 
                 int playerCount = Math.Max(1, _players?.Length ?? 1);
+                int seed = EncounterExpansionUtils.StableHash(_sessionJSON);
                 int totalChanged = 0;
 
                 foreach (var enc in sessionData.EncounterDatas)
@@ -117,13 +96,7 @@ namespace FTK_MultiMax_Rework_v2.Patches
                     if (types == null || types.Length == 0)
                         continue;
 
-                    var list = new List<string>();
-                    for (int i = 0; i < playerCount; i++)
-                    {
-                        list.Add(types[i % types.Length]);
-                    }
-
-                    enc.EnemyTypes = list.ToArray();
+                    enc.EnemyTypes = EncounterExpansionUtils.ExpandEnemyTypes(types, playerCount, seed + totalChanged);
                     totalChanged++;
                     Log($"[MultiMax] Encounter expanded: {string.Join(", ", enc.EnemyTypes)}");
                 }
@@ -141,50 +114,6 @@ namespace FTK_MultiMax_Rework_v2.Patches
         }
     }
 
-    [PatchType(typeof(EncounterSessionMC))]
-    static class EnsureFullEnemyListPatch
-    {
-        [PatchMethod("InitiateEncounterSessionRPC")]
-        [PatchPosition(Postfix)]
-        public static void ExpandEnemiesAfterInit(
-            EncounterSessionMC __instance,
-            FTKPlayerID[] _players)
-        {
-            try
-            {
-                var sessionData = __instance.m_SessionData;
-                if (sessionData == null || sessionData.EncounterDatas == null || sessionData.EncounterDatas.Count == 0)
-                    return;
-
-                int playerCount = Math.Max(1, _players?.Length ?? 1);
-
-                foreach (var encounter in sessionData.EncounterDatas)
-                {
-                    if (encounter == null) continue;
-                    if (encounter.EncounterType != MiniHexDungeon.EncounterType.Enemy)
-                        continue;
-
-                    var types = encounter.EnemyTypes;
-                    if (types == null || types.Length == 0)
-                        continue;
-
-                    var newList = new List<string>();
-                    for (int i = 0; i < playerCount; i++)
-                    {
-                        newList.Add(types[i % types.Length]);
-                    }
-
-                    encounter.EnemyTypes = newList.ToArray();
-                    Log($"[MultiMax] PostInit enemy list: {string.Join(", ", encounter.EnemyTypes)}");
-                }
-            }
-            catch (Exception ex)
-            {
-                Log($"[MultiMax] PostInit expand error: {ex.Message}");
-            }
-        }
-    }
-
     [PatchType(typeof(Diorama))]
     static class Diorama_ResetTargetQueue_Patch
     {
@@ -192,7 +121,6 @@ namespace FTK_MultiMax_Rework_v2.Patches
         [PatchPosition(Postfix)]
         public static void resetTargetPatch(Diorama __instance)
         {
-            var bf = BindingFlags.Instance | BindingFlags.NonPublic;
             int enemyCount = 0;
             var enemyProp = typeof(Diorama).GetProperty("_dioramaEnemyCount", BindingFlags.NonPublic | BindingFlags.Instance);
             if (enemyProp != null)
@@ -204,20 +132,6 @@ namespace FTK_MultiMax_Rework_v2.Patches
                 if (slide == null) continue;
                 if (slide.m_Distances == null || slide.m_Distances.Length < enemyCount)
                     slide.m_Distances = new float[enemyCount];
-            }
-
-            foreach (var tr in __instance.m_EnemyTargets)
-            {
-                var slide = tr.GetComponent<DummyAttackSlide>();
-                if (slide == null) continue;
-
-
-                int playerCount = 0;
-                var playerProp = typeof(Diorama).GetProperty("_dioramaPlayerCount", BindingFlags.NonPublic | BindingFlags.Instance);
-                if (playerProp != null)
-                    playerCount = (int)(playerProp.GetValue(__instance, null) ?? 0);
-                if (playerCount < 1)
-                    playerCount = __instance.m_PlayerTargets.Count;
             }
         }
     }
@@ -231,12 +145,8 @@ namespace FTK_MultiMax_Rework_v2.Patches
         {
             try
             {
-                var slide = __instance.GetComponent<DummyAttackSlide>();
-                if (slide == null)
-                {
-                    slide = __instance.gameObject.AddComponent<DummyAttackSlide>();
-                    Debug.Log($"[MultiMax] Added missing DummyAttackSlide to {__instance.name}");
-                }
+                var slide = AttackSlideUtils.EnsureComponent(__instance);
+                if (slide == null) return;
 
                 var diorama = EncounterSession.Instance?.m_ActiveDiorama;
                 if (diorama == null) return;
@@ -244,20 +154,14 @@ namespace FTK_MultiMax_Rework_v2.Patches
                 int playerCount = diorama.m_PlayerTargets?.Count ?? 3;
                 if (slide.m_Distances == null || slide.m_Distances.Length < playerCount)
                 {
-                    slide.m_Distances = new float[playerCount];
-                    for (int i = 0; i < playerCount; i++)
-                    {
-                        var pT = diorama.m_PlayerTargets[i];
-                        slide.m_Distances[i] = Vector3.Distance(__instance.transform.position, pT.position) * diorama.m_AttackDistanceScale;
-                    }
-                    Debug.Log($"[MultiMax] Rebuilt attack slide distances for {__instance.name} ({slide.m_Distances.Length})");
+                    AttackSlideUtils.RebuildDistances(slide, __instance.transform, diorama);
                 }
 
                 __instance.m_AttackSlide = slide;
 
                 if (__instance.m_DioramaTargetIndex < 0 || __instance.m_DioramaTargetIndex >= (diorama.m_EnemyTargets?.Count ?? 0))
                 {
-                    __instance.m_DioramaTargetIndex = Mathf.Min((diorama.m_EnemyTargets?.Count ?? 1) - 1, 0);
+                    __instance.m_DioramaTargetIndex = 0;
                     Debug.Log($"[MultiMax] Fixed invalid DioramaTargetIndex for {__instance.name}");
                 }
             }
@@ -265,28 +169,6 @@ namespace FTK_MultiMax_Rework_v2.Patches
             {
                 Debug.LogError($"[MultiMax] EnsureSlidePatch error: {e}");
             }
-        }
-    }
-    [PatchType(typeof(CharacterDummy))]
-    public static class Guard_EngageBattle_WhenNoTargets
-    {
-        [PatchMethod("EngageBattle")]
-        [PatchPosition(Prefix)]
-        public static bool Guard(CharacterDummy __instance, int _randomCheck, bool _isFirstAttack, FTKPlayerID _playerVictim, bool _cheerIfDie)
-        {
-            var enc = EncounterSession.Instance;
-            if (enc?.m_EnemyDummies == null) return true;
-
-            bool anyAlive = enc.m_EnemyDummies.Values.Any(d => d != null && d.m_IsAlive && d.m_CurrentHealth > 0);
-
-            // allow EngageBattle to continue so victory/flee logic runs
-            if (!anyAlive)
-            {
-                Log("[MultiMax] 0 enemy alive → allow EngageBattle to finish cleanup");
-                return true;
-            }
-
-            return true;
         }
     }
     [PatchType(typeof(CharacterDummy))]
@@ -335,7 +217,7 @@ namespace FTK_MultiMax_Rework_v2.Patches
                         if (enemy != null && !enemy.FID.IsPlayer() && !enemy.IsOwner)
                         {
                             var enc = EncounterSession.Instance;
-                            if (enc?.m_EnemyDummies == null || !enc.m_EnemyDummies.Values.Any(d => d != null && d.m_IsAlive && d.m_CurrentHealth > 0))
+                            if (!EnemyQueryUtils.AnyAlive(enc))
                                 return;
                         }
                         fsm.SendEvent("BattleEngage");
@@ -362,10 +244,7 @@ namespace FTK_MultiMax_Rework_v2.Patches
                 if (enc == null || enc.m_EnemyDummies == null) return;
 
                 // 1️⃣ Remove null or dead enemies from dictionaries
-                var keysToRemove = enc.m_EnemyDummies
-                    .Where(kv => kv.Value == null || !kv.Value.m_IsAlive || kv.Value.m_CurrentHealth <= 0)
-                    .Select(kv => kv.Key)
-                    .ToList();
+                var keysToRemove = EnemyQueryUtils.GetDeadEnemyKeys(enc).ToList();
 
                 // 2️⃣ Purge FightOrder of any removed or dead enemies
                 var field = typeof(EncounterSessionMC).GetField("m_FightOrder",
@@ -413,22 +292,16 @@ namespace FTK_MultiMax_Rework_v2.Patches
                 if (enc?.m_EnemyDummies == null) return;
 
                 var currentEnemy = enc.GetCurrentEnemy();
-                if (currentEnemy == null || !currentEnemy.m_IsAlive || currentEnemy.m_CurrentHealth <= 0)
+                if (currentEnemy == null || !EnemyQueryUtils.IsAlive(currentEnemy))
                 {
-                    // Find first alive enemy
-                    var firstAlive = enc.m_EnemyDummies.Values.FirstOrDefault(e =>
-                        e != null && e.m_IsAlive && e.m_CurrentHealth > 0);
-
+                    var firstAlive = EnemyQueryUtils.FindFirstAlive(enc);
                     if (firstAlive != null)
                     {
                         enc.m_CurrentEnemy = firstAlive.FID;
 
-                        // Update player dummy's victim
                         var cow = GameLogic.Instance.GetCurrentCombatCOW();
                         if (cow?.m_CurrentDummy != null)
-                        {
                             cow.m_CurrentDummy.m_CurrentVictimID = firstAlive.FID;
-                        }
 
                         Log($"[MultiMax] Assigned valid enemy target: {firstAlive.name}");
                     }
@@ -450,11 +323,9 @@ namespace FTK_MultiMax_Rework_v2.Patches
         {
             try
             {
-                if (__result == null || !__result.m_IsAlive || __result.m_CurrentHealth <= 0)
+                if (__result == null || !EnemyQueryUtils.IsAlive(__result))
                 {
-                    var firstAlive = __instance.m_EnemyDummies?.Values.FirstOrDefault(e =>
-                        e != null && e.m_IsAlive && e.m_CurrentHealth > 0);
-
+                    var firstAlive = EnemyQueryUtils.FindFirstAlive(__instance);
                     if (firstAlive != null)
                     {
                         __instance.m_CurrentEnemy = firstAlive.FID;
@@ -521,14 +392,7 @@ namespace FTK_MultiMax_Rework_v2.Patches
                 var enemies = enc.m_EnemyDummies;
                 if (enemies == null || enemies.Count == 0) return;
 
-                // 1. Expand target list if too short
-                while (diorama.m_EnemyTargets.Count < enemies.Count)
-                {
-                    var prefab = diorama.m_EnemyTargets[0];
-                    var clone = UnityEngine.Object.Instantiate(prefab, prefab.parent);
-                    clone.name = $"Enemy Target {diorama.m_EnemyTargets.Count}";
-                    diorama.m_EnemyTargets.Add(clone);
-                }
+                DioramaUtils.EnsureEnemyTargetCount(diorama, enemies.Count);
 
                 // 2. Rebuild target queue
                 var queueField = typeof(Diorama).GetField("m_EnemyTargetQueue",
@@ -536,11 +400,7 @@ namespace FTK_MultiMax_Rework_v2.Patches
                 var queue = queueField?.GetValue(diorama) as IDictionary;
                 queue?.Clear();
 
-                var enemyList = enemies.Values
-                    .Where(e => e != null)
-                    .OrderBy(e => e.FID.m_TurnIndex)
-                    .ThenBy(e => e.name)
-                    .ToList();
+                var enemyList = EnemyQueryUtils.GetAllEnemiesOrderedByTurn(enc);
 
                 for (int i = 0; i < enemyList.Count; i++)
                 {
@@ -561,27 +421,8 @@ namespace FTK_MultiMax_Rework_v2.Patches
                     Debug.Log($"[MultiMax] EncounterSession has no m_EnemyList field, skipping sync ({enemyList.Count} enemies)");
                 }
 
-                // 4. Align enemies to targets
-                for (int i = 0; i < enemyList.Count; i++)
-                {
-                    if (i >= diorama.m_EnemyTargets.Count) break;
-                    var dummy = enemyList[i];
-                    var target = diorama.m_EnemyTargets[i];
-
-                    dummy.transform.position = target.position;
-                    dummy.transform.rotation = target.rotation;
-                    dummy.m_DioramaTargetIndex = i;
-                }
-                // Adjust Diorama enemy spacing dynamically
-                float totalWidth = 6f; // width of battlefield in units
-                int enemyCount = enemyList.Count;
-                for (int i = 0; i < enemyCount; i++)
-                {
-                    float x = -totalWidth / 2f + (totalWidth / (enemyCount - 1)) * i;
-                    var target = diorama.m_EnemyTargets[i];
-                    target.localPosition = new Vector3(x, target.localPosition.y, target.localPosition.z);
-                }
-                Debug.Log($"[MultiMax] Adjusted Diorama spacing for {enemyCount} enemies");
+                DioramaUtils.SpaceTargetsEvenly(diorama.m_EnemyTargets, enemyList.Count);
+                DioramaUtils.SnapDummiesToTargets(enemyList, diorama.m_EnemyTargets);
                 Debug.Log($"[MultiMax] Diorama targets resynced ({enemyList.Count})");
             }
             catch (Exception e)
@@ -601,21 +442,15 @@ namespace FTK_MultiMax_Rework_v2.Patches
             var enc = EncounterSession.Instance;
             if (enc?.m_EnemyDummies == null) return;
 
-            // rimuovi PIDs di nemici morti
-            var deadEnemies = new HashSet<FTKPlayerID>(
-                enc.m_EnemyDummies.Where(p => p.Value == null || !p.Value.m_IsAlive || p.Value.m_CurrentHealth <= 0)
-                                  .Select(p => p.Key)
-            );
+            var deadEnemies = EnemyQueryUtils.GetDeadEnemyKeys(enc);
             __result.RemoveAll(pid => deadEnemies.Contains(pid));
 
-            // se NON esistono nemici vivi, non aggiungere nulla
-            bool anyAlive = enc.m_EnemyDummies.Any(p => p.Value != null && p.Value.m_IsAlive && p.Value.m_CurrentHealth > 0);
-            if (!anyAlive) return;
+            if (!EnemyQueryUtils.AnyAlive(enc)) return;
 
             // (opz.) assicurati che i vivi ci siano
             var alive = new HashSet<FTKPlayerID>(__result);
             foreach (var kv in enc.m_EnemyDummies)
-                if (kv.Value != null && kv.Value.m_IsAlive && kv.Value.m_CurrentHealth > 0 && alive.Add(kv.Key))
+                if (EnemyQueryUtils.IsAlive(kv.Value) && alive.Add(kv.Key))
                     __result.Add(kv.Key);
         }
     }
@@ -634,8 +469,7 @@ namespace FTK_MultiMax_Rework_v2.Patches
                 return true;
             }
 
-            bool anyAlive = enc.m_EnemyDummies.Values.Any(d => d != null && d.m_IsAlive && d.m_CurrentHealth > 0);
-            if (!anyAlive)
+            if (!EnemyQueryUtils.AnyAlive(enc))
             {
                 Log("[MultiMax] No enemy targets → skip EngageAttack");
                 return false;
@@ -675,7 +509,7 @@ namespace FTK_MultiMax_Rework_v2.Patches
             fightOrder.RemoveAll(e =>
             {
                 if (!e.m_Pid.IsEnemy()) return false;
-                return !enc.m_EnemyDummies.TryGetValue(e.m_Pid, out var d) || d == null || !d.m_IsAlive || d.m_CurrentHealth <= 0;
+                return !enc.m_EnemyDummies.TryGetValue(e.m_Pid, out var d) || !EnemyQueryUtils.IsAlive(d);
             });
 
             // (opz.) aggiungi eventuali vivi mancanti
@@ -685,7 +519,7 @@ namespace FTK_MultiMax_Rework_v2.Patches
             foreach (var kv in enc.m_EnemyDummies)
             {
                 var d = kv.Value;
-                if (d != null && d.m_IsAlive && d.m_CurrentHealth > 0 && existing.Add(kv.Key))
+                if (EnemyQueryUtils.IsAlive(d) && existing.Add(kv.Key))
                     fightOrder.Add((EncounterSessionMC.FightOrderEntry)ctor.Invoke(new object[] { kv.Key, idx++ }));
             }
         }
@@ -707,7 +541,7 @@ namespace FTK_MultiMax_Rework_v2.Patches
                     var deadKeys = new List<EnemyDummy>();
                     foreach (var kv in __instance.m_EnemyHudDictionary)
                     {
-                        if (kv.Key == null || !kv.Key.m_IsAlive || kv.Key.m_CurrentHealth <= 0)
+                        if (!EnemyQueryUtils.IsAlive(kv.Key))
                         {
                             deadKeys.Add(kv.Key);
                         }
@@ -848,8 +682,7 @@ namespace FTK_MultiMax_Rework_v2.Patches
                 var enemy = __instance as EnemyDummy;
                 if (enemy == null) return;
 
-                // Only act if REALLY dead
-                if (enemy.m_IsAlive || enemy.m_CurrentHealth > 0) return;
+                if (EnemyQueryUtils.IsAlive(enemy)) return;
 
                 var mc = EncounterSessionMC.Instance;
                 if (mc == null) return;
@@ -908,8 +741,7 @@ namespace FTK_MultiMax_Rework_v2.Patches
             var enc = EncounterSession.Instance;
             if (enc?.m_EnemyDummies == null) return true;
 
-            bool anyAlive = enc.m_EnemyDummies.Values.Any(d => d != null && d.m_IsAlive && d.m_CurrentHealth > 0);
-            if (!anyAlive)
+            if (!EnemyQueryUtils.AnyAlive(enc))
             {
                 // clear HUD highlights safely
                 if (uiEnemyHUD.Instance != null)
@@ -994,26 +826,10 @@ namespace FTK_MultiMax_Rework_v2.Patches
                              ?? ftkUI.GetComponentInChildren<uiBattleStanceButtons>(includeInactive: true)
                              ?? UnityEngine.Object.FindObjectOfType<uiBattleStanceButtons>();
 
-                // If still missing, recreate it from FTKUI prefab reference
                 if (stance == null)
                 {
-                    Log("[MultiMax] uiBattleStanceButtons missing, attempting recreation...");
-
-                    var prefabField = typeof(FTKUI).GetField("m_BattleStanceButtons",
-                        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-
-                    var prefab = prefabField?.GetValue(ftkUI) as uiBattleStanceButtons;
-                    if (prefab != null)
-                    {
-                        stance = UnityEngine.Object.Instantiate(prefab, ftkUI.transform);
-                        ftkUI.m_BattleStanceButtons = stance;
-                        Log("[MultiMax] Recreated uiBattleStanceButtons from FTKUI prefab");
-                    }
-                    else
-                    {
-                        Log("[MultiMax] Could not find m_BattleStanceButtons prefab in FTKUI");
-                        return;
-                    }
+                    Log("[MultiMax] uiBattleStanceButtons not found");
+                    return;
                 }
                 bool isMyTurn = false;
                 var mc = EncounterSessionMC.Instance;
@@ -1055,9 +871,6 @@ namespace FTK_MultiMax_Rework_v2.Patches
                 Log($"[MultiMax] Shown battle stance UI for {__instance.name}");
 
 
-                stance.gameObject.SetActive(true);
-                stance.Initialize(_refresh: false);
-                Log($"[MultiMax] Shown battle stance UI for {__instance.name}");
 
             }
             catch (Exception e)
@@ -1225,25 +1038,5 @@ namespace FTK_MultiMax_Rework_v2.Patches
             }
         }
     }
-    [PatchType(typeof(EnemyDummy))]
-    public static class EnemyDummyInitCombatPatch
-    {
-        [PatchMethod("InitEnemyDummyForCombat")]
-        [PatchPosition(Postfix)]
-        public static void enemyDummyDebug(EnemyDummy __instance)
-        {
-            try
-            {
-                Debug.Log($"[MultiMax] InitEnemyDummyForCombat COMPLETE: {__instance.name}");
-                Debug.Log($"[MultiMax]   - AttackSchedule: {(__instance.m_AttackSchedule != null ? "OK" : "NULL")}");
-                Debug.Log($"[MultiMax]   - Schedule count: {__instance.m_AttackSchedule?.m_Schedule?.Count ?? -1}");
-                Debug.Log($"[MultiMax]   - AttackScheduleIndex: {__instance.m_AttackScheduleIndex}");
-                Debug.Log($"[MultiMax]   - FID: {__instance.FID.m_TurnIndex}");
-            }
-            catch (Exception e)
-            {
-                Debug.LogError($"[MultiMax] InitCombatDebug error: {e}");
-            }
-        }
-    }
+
 }

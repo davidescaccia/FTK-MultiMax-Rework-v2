@@ -60,21 +60,6 @@ namespace FTK_MultiMax_Rework_v2 {
                 PatchClass(type);
             }
         }
-        [HarmonyPatch(typeof(EncounterSessionMC))]
-        public static class DebugListMethodsPatch
-        {
-            [HarmonyPostfix]
-            [HarmonyPatch("Start")] // qualsiasi metodo sicuro che gira a inizio partita
-            public static void ListAllMethods()
-            {
-                foreach (var m in typeof(EncounterSessionMC).GetMethods(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public))
-                {
-                    if (m.Name.ToLower().Contains("init") || m.Name.ToLower().Contains("fight") || m.Name.ToLower().Contains("initiative"))
-                    {
-                        Log($"[MultiMax][Debug] Found method: {m}");
-                    }
-                }
-            }
-        }
+
     }
 }

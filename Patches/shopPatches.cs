@@ -1,5 +1,4 @@
 ﻿using GridEditor;
-using HarmonyLib;
 using System;
 using System.Collections.Generic;
 using FTK_MultiMax_Rework_v2.PatchHelpers;
@@ -49,25 +48,6 @@ namespace FTK_MultiMax_Rework_v2.Patches
             catch (Exception ex)
             {
                 Debug.LogError("[MultiMaxReworkV2]: Error post-refresh scaling: " + ex);
-            }
-        }
-    }
-    [PatchType(typeof(EncounterSession))]
-    [HarmonyPatch(typeof(EncounterSession), "GiveOutLootXPGold")]
-    public static class EncounterSessionPatches
-    {
-        [HarmonyPostfix]
-        public static void XPModifierPatch(ref FTKPlayerID _recvPlayer, ref int _xp, ref int _gold)
-        {
-            CharacterOverworld cow = FTKHub.Instance.GetCharacterOverworldByFID(_recvPlayer);
-            float xpMod = cow.m_CharacterStats.XpModifier;
-            float goldMod = cow.m_CharacterStats.GoldModifier;
-
-            int playerCount = GameFlowMC.gMaxPlayers;
-            if (playerCount > 3)
-            {
-                _xp = Mathf.RoundToInt((_xp * xpMod) * 1.5f);
-                _gold = Mathf.RoundToInt((_gold * goldMod) * 1.5f);
             }
         }
     }

@@ -15,6 +15,11 @@ namespace FTK_MultiMax_Rework_v2.PatchHelpers
         private static void PatchMethod(Type target, PatchData data) {
             
             MethodInfo original = AccessTools.Method(target, data.patchedMethodName, data.parameters);
+            if (original == null)
+            {
+                Log($"[PatchUtils] ERROR: Could not find method '{data.patchedMethodName}' on type '{target.FullName}' — skipping patch");
+                return;
+            }
             HarmonyMethod method = new HarmonyMethod(data.patchMethod);
             Harmony.Patch(original,
                 data.position == Prefix ? method : null,
@@ -94,13 +99,25 @@ namespace FTK_MultiMax_Rework_v2.PatchHelpers
         public static void PatchClass(Type type)
         {
             PatchType patchType = type.GetAttribute<PatchType>();
+            if (patchType == null)
+            {
+                Log($"[PatchUtils] ERROR: Type '{type.FullName}' has no [PatchType] attribute — skipping");
+                return;
+            }
             Type patchedClass = patchType.type;
             Log($"Patching class {patchedClass.Name} with {type.Name}");
             
             foreach (PatchData patch in type.GetPatchMethods())
             {
-                PatchMethod(patchedClass, patch);
-                Log($"    Patched method {patch.patchedMethodName} with {patch.patchMethod.Name}");
+                try
+                {
+                    PatchMethod(patchedClass, patch);
+                    Log($"    Patched method {patch.patchedMethodName} with {patch.patchMethod.Name}");
+                }
+                catch (Exception e)
+                {
+                    Log($"    ERROR patching method {patch.patchedMethodName}: {e.Message}");
+                }
             }
         }
     }

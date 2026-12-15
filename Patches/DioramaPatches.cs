@@ -1,8 +1,7 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
+﻿using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using FTK_MultiMax_Rework_v2.PatchHelpers;
+using FTK_MultiMax_Rework_v2.Utilities;
 using UnityEngine;
 using static FTK_MultiMax_Rework_v2.Main;
 using static FTK_MultiMax_Rework_v2.PatchHelpers.PatchPositions;
@@ -20,19 +19,7 @@ namespace FTK_MultiMax_Rework_v2.Patches
             DummyAttackSlide[] attackSlides = Object.FindObjectsOfType<DummyAttackSlide>();
             foreach (DummyAttackSlide dummyAttackSlide in attackSlides)
             {
-
-                // 1000 Seems like a lot... The default value is 3 for god's sake
-                // [Polars Bear] TODO: Fix
-                if (dummyAttackSlide.m_Distances.Length < 1000)
-                {
-                    float[] newDistances = new float[1000];
-
-                    Array.Copy(dummyAttackSlide.m_Distances, newDistances, dummyAttackSlide.m_Distances.Length);
-
-                    dummyAttackSlide.m_Distances = newDistances;
-
-                    Log(dummyAttackSlide.m_Distances);
-                }
+                AttackSlideUtils.EnsureDistancesCapacity(dummyAttackSlide, GameFlowMC.gMaxPlayers);
             }
         }
 
@@ -56,9 +43,13 @@ namespace FTK_MultiMax_Rework_v2.Patches
                     if (!next.name.Contains("Player "))
                         continue;
 
-                    // Unsafe...
-                    var targetIndex = int.Parse(Regex.Match(target.name, "\\d+").Value);
-                    var nextIndex = int.Parse(Regex.Match(next.name, "\\d+").Value);
+                    var targetMatch = Regex.Match(target.name, "\\d+");
+                    var nextMatch = Regex.Match(next.name, "\\d+");
+                    if (!targetMatch.Success || !nextMatch.Success)
+                        continue;
+
+                    var targetIndex = int.Parse(targetMatch.Value);
+                    var nextIndex = int.Parse(nextMatch.Value);
 
                     // Crescent: 1-2-3-4-5-...
                     if (targetIndex > nextIndex)
