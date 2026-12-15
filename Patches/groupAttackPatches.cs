@@ -246,24 +246,24 @@ public static class SyncClonedEnemiesToEnemyStatuses
         [PatchPosition(Postfix)]
         public static void Left(CharacterDummy __instance, ref CharacterDummy __result)
         {
-            if (__result != null) return;
-            var center = __instance as EnemyDummy; // only relevant when asking around an enemy
+            var center = __instance as EnemyDummy;
             if (center == null) return;
 
-            var left = SplashTargeting.GetNeighborByOffset(center, -1);
-            if (left != null) __result = left;
+            // Always override: vanilla's table assumes the 3-enemy layout (0 centre, 1 left, 2 right),
+            // but enemies are re-indexed 0..n-1 left to right, so its non-null answers are wrong.
+            __result = SplashTargeting.GetNeighborByOffset(center, -1);
         }
 
         [PatchMethod("GetRightDummy")]
         [PatchPosition(Postfix)]
         public static void Right(CharacterDummy __instance, ref CharacterDummy __result)
         {
-            if (__result != null) return;
             var center = __instance as EnemyDummy;
             if (center == null) return;
 
-            var right = SplashTargeting.GetNeighborByOffset(center, +1);
-            if (right != null) __result = right;
+            // Always override: vanilla's table assumes the 3-enemy layout (0 centre, 1 left, 2 right),
+            // but enemies are re-indexed 0..n-1 left to right, so its non-null answers are wrong.
+            __result = SplashTargeting.GetNeighborByOffset(center, +1);
         }
     }
 
