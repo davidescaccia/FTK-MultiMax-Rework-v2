@@ -3,7 +3,7 @@
 This version is a continuation and improvement of [PolarsBear’s FTK MultiMax Rework v2](https://github.com/PolarsBear/FTK-MultiMax-Rework-v2).  
 It includes several new systems, fixes, and rebalancing changes aimed at making 4–5 player gameplay smoother and closer to a native experience.
 
-This fork is maintained by **Obli**, and tested primarily on **Steam** with 4 players.
+This fork is tested primarily on **Steam** with 4 players.
 Feedback is greatly appreciated.
 
 ---
@@ -69,7 +69,7 @@ This mod builds upon the work of multiple developers over time.
 | **Original MultiMax** | [samupo](https://next.nexusmods.com/profile/Samupo?gameId=2887) | First implementation of >3 player support |
 | **Rework** | [justedm](https://next.nexusmods.com/profile/justedm?gameId=2887) | Code cleanup and stability fixes |
 | **Rework v2** | [PolarsBear](https://github.com/PolarsBear/FTK-MultiMax-Rework-v2) | Updated to support latest FTK version and fixed session crashes |
-| **v2.1 (Current)** | [Obli](https://github.com/ObliDev) | Enemy spawn and shop rework, encounter/UI fixes |
+| **v2.1 (Current)** | [davidescaccia](https://github.com/davidescaccia) | Enemy spawn and shop rework, encounter/UI fixes |
 
 ---
 
@@ -78,5 +78,4 @@ This mod builds upon the work of multiple developers over time.
 - **Original Concept:** [samupo](https://next.nexusmods.com/profile/Samupo?gameId=2887) — *For The King Multi Max*  
 - **First Rework:** [justedm](https://next.nexusmods.com/profile/justedm?gameId=2887) — *MultiMax Rework*  
 - **Second Rework:** [PolarsBear](https://github.com/PolarsBear/FTK-MultiMax-Rework-v2) — *v2 core improvements*  
-- **Current Fork (v2.1):** [Obli](https://github.com/ObliDev) — *enemy + shop system rework*
-
+- **Current Fork (v2.1):** [davidescaccia](https://github.com/davidescaccia) — *enemy + shop system rework*
